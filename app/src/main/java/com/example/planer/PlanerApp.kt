@@ -92,7 +92,7 @@ class Nav(start: Screen) {
 }
 
 @Composable
-fun PlanerApp(app: AppState, nav: Nav) {
+fun PlanerApp(app: AppState, nav: Nav, festive: Boolean = false) {
     val c = LocalP.current
 
     // Фокус-таймер тикает, на каком бы экране ни была пользовательница.
@@ -115,15 +115,15 @@ fun PlanerApp(app: AppState, nav: Nav) {
             when (s) {
                 Screen.Welcome -> WelcomeScreen(app, nav)
                 is Screen.Main -> when (s.tab) {
-                    Tab.TODAY -> TodayScreen(app, nav)
-                    Tab.CALENDAR -> CalendarScreen(app, nav)
-                    Tab.SCHEDULE -> ScheduleScreen(app, nav)
-                    Tab.HEALTH -> HealthScreen(app, nav)
-                    Tab.FOCUS -> FocusScreen(app)
+                    Tab.TODAY -> TodayScreen(app, nav, festive)
+                    Tab.CALENDAR -> CalendarScreen(app, nav, festive)
+                    Tab.SCHEDULE -> ScheduleScreen(app, nav, festive)
+                    Tab.HEALTH -> HealthScreen(app, nav, festive)
+                    Tab.FOCUS -> FocusScreen(app, festive)
                 }
                 Screen.Rewards -> RewardsScreen(app, nav)
                 Screen.Profile -> ProfileScreen(app, nav)
-                is Screen.TaskEdit -> TaskEditScreen(app, nav, s.id, s.date)
+                is Screen.TaskEdit -> TaskEditScreen(app, nav, s.id, s.date, festive)
                 is Screen.EventEdit -> EventEditScreen(app, nav, s.id, s.date)
             }
         }

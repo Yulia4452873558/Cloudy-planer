@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,6 +44,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -52,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.planer.R
 import com.example.planer.data.Activity
 import com.example.planer.data.Acts
 import com.example.planer.data.AppState
@@ -65,6 +68,7 @@ import com.example.planer.ui.components.Bar
 import com.example.planer.ui.components.CircleButton
 import com.example.planer.ui.components.ErrorNote
 import com.example.planer.ui.components.Field
+import com.example.planer.ui.components.NeonSnowflake
 import com.example.planer.ui.components.PIcon
 import com.example.planer.ui.components.Pill
 import com.example.planer.ui.components.PrimaryButton
@@ -72,13 +76,14 @@ import com.example.planer.ui.components.Segmented
 import com.example.planer.ui.components.SettingRow
 import com.example.planer.ui.components.Sheet
 import com.example.planer.ui.components.T
+import com.example.planer.ui.components.WinterBackdrop
 import com.example.planer.ui.components.card
 import com.example.planer.ui.theme.LocalP
 import java.time.DayOfWeek
 import java.time.LocalDate
 
 @Composable
-fun FocusScreen(app: AppState) {
+fun FocusScreen(app: AppState, festive: Boolean = false) {
     val c = LocalP.current
     val d = app.data
     val today = LocalDate.now()
@@ -88,106 +93,123 @@ fun FocusScreen(app: AppState) {
     var editing by remember { mutableStateOf<Activity?>(null) }
     val cur = d.act(app.tAct)
 
-    Box(Modifier.fillMaxSize().background(c.bg)) {
+    val winterSurface = if (festive && !c.dark) Color(0xFFEAE0F8) else c.bg
+    Box(Modifier.fillMaxSize().background(winterSurface)) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 130.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // ---------- Таймер ----------
-            Column(
+            Box(
                 Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp))
-                    .background(Brush.linearGradient(c.hero))
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(top = 16.dp, bottom = 22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                    .background(if (festive) SolidColor(winterSurface) else Brush.linearGradient(c.hero))
             ) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    T("Фокус", 34, FontWeight.ExtraBold, if (c.dark) c.ink else Color(0xFF2A2440), Modifier.weight(1f), letterSpacing = -0.5f)
-                    CircleButton("reset", "Сбросить таймер", { app.resetTimer() }, bg = Color.White.copy(alpha = 0.6f), tint = Color(0xFF2A2440))
+                if (festive) {
+                    WinterBackdrop(R.drawable.winter_focus, Modifier.matchParentSize(), snowExtension = 140.dp)
                 }
+                Column(
+                    Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(top = 16.dp, bottom = if (festive) 12.dp else 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(if (festive) 12.dp else 18.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        T("Фокус", 34, FontWeight.ExtraBold, if (c.dark) c.ink else Color(0xFF2A2440), Modifier.weight(1f), letterSpacing = -0.5f)
+                        CircleButton("reset", "Сбросить таймер", { app.resetTimer() }, bg = Color.White.copy(alpha = 0.6f), tint = Color(0xFF2A2440))
+                    }
 
-                Box(Modifier.size(264.dp), contentAlignment = Alignment.Center) {
-                    val progress = if (app.tTotal > 0) (app.tTotal - app.tLeft).toFloat() / app.tTotal else 0f
-                    Box(Modifier.size(264.dp).border(1.5.dp, Color.White.copy(alpha = 0.7f), CircleShape))
-                    Box(
-                        Modifier.size(236.dp).shadow(24.dp, CircleShape, ambientColor = Color(0xFF6F52C9), spotColor = Color(0xFF6F52C9))
-                            .clip(CircleShape).background(Color.White)
-                    )
-                    Canvas(Modifier.size(264.dp)) {
-                        val sw = 10.dp.toPx()
-                        val r = 104.dp.toPx()
-                        val tl = Offset(center.x - r, center.y - r)
-                        val sz = Size(r * 2, r * 2)
-                        drawArc(Color(0xFFEEE9F8), 0f, 360f, false, tl, sz, style = Stroke(sw))
-                        if (progress > 0f) {
-                            drawArc(
-                                Brush.sweepGradient(listOf(Color(0xFFA9D4F5), Color(0xFF8E74E0), Color(0xFFE6A6DA), Color(0xFFA9D4F5)), center),
-                                -90f, 360f * progress, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round)
+                    Box(Modifier.size(264.dp), contentAlignment = Alignment.Center) {
+                        val progress = if (app.tTotal > 0) (app.tTotal - app.tLeft).toFloat() / app.tTotal else 0f
+                        Box(Modifier.size(264.dp).border(1.5.dp, Color.White.copy(alpha = 0.7f), CircleShape))
+                        Box(
+                            Modifier.size(236.dp).shadow(24.dp, CircleShape, ambientColor = Color(0xFF6F52C9), spotColor = Color(0xFF6F52C9))
+                                .clip(CircleShape).background(Color.White)
+                        )
+                        Canvas(Modifier.size(264.dp)) {
+                            val sw = 10.dp.toPx()
+                            val r = 104.dp.toPx()
+                            val tl = Offset(center.x - r, center.y - r)
+                            val sz = Size(r * 2, r * 2)
+                            drawArc(Color(0xFFEEE9F8), 0f, 360f, false, tl, sz, style = Stroke(sw))
+                            if (progress > 0f) {
+                                drawArc(
+                                    Brush.sweepGradient(listOf(Color(0xFFA9D4F5), Color(0xFF8E74E0), Color(0xFFE6A6DA), Color(0xFFA9D4F5)), center),
+                                    -90f, 360f * progress, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round)
+                                )
+                            }
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            T(
+                                if (app.tFinished) "Сессия завершена" else cur.title, 16, FontWeight.Bold, Color(0xFF5F5873),
+                                Modifier.width(180.dp), align = TextAlign.Center, maxLines = 1
                             )
+                            T(Fmt.mmss(app.tLeft), 52, FontWeight.ExtraBold, Color(0xFF2A2440), lineHeight = 56, letterSpacing = -1f)
+                            Box(
+                                Modifier.padding(top = 6.dp).size(56.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFFE5DBFA))
+                                    .clickable(onClickLabel = if (app.tRunning) "Пауза" else "Старт", role = Role.Button) { app.startPause() }
+                                    .semantics { contentDescription = if (app.tRunning) "Пауза" else "Старт" },
+                                contentAlignment = Alignment.Center
+                            ) { PIcon(if (app.tRunning) "pause" else "play", Color(0xFF6F52C9), 24.dp, filled = true) }
                         }
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        T(
-                            if (app.tFinished) "Сессия завершена" else cur.title, 16, FontWeight.Bold, Color(0xFF5F5873),
-                            Modifier.width(180.dp), align = TextAlign.Center, maxLines = 1
-                        )
-                        T(Fmt.mmss(app.tLeft), 52, FontWeight.ExtraBold, Color(0xFF2A2440), lineHeight = 56, letterSpacing = -1f)
-                        Box(
-                            Modifier.padding(top = 6.dp).size(56.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFFE5DBFA))
-                                .clickable(onClickLabel = if (app.tRunning) "Пауза" else "Старт", role = Role.Button) { app.startPause() }
-                                .semantics { contentDescription = if (app.tRunning) "Пауза" else "Старт" },
-                            contentAlignment = Alignment.Center
-                        ) { PIcon(if (app.tRunning) "pause" else "play", Color(0xFF6F52C9), 24.dp, filled = true) }
-                    }
-                }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(10, 25, 45, 60).forEach { m ->
-                        val on = app.tTotal == m * 60
-                        Box(
-                            Modifier.height(40.dp).width(72.dp).clip(RoundedCornerShape(20.dp))
-                                .background(Color.White.copy(alpha = if (on) 1f else 0.5f))
-                                .clickable(role = Role.Button) { app.setDuration(m) },
-                            contentAlignment = Alignment.Center
-                        ) { T("$m мин", 14, FontWeight.Bold, Color(0xFF2A2440)) }
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(10, 25, 45, 60).forEach { m ->
+                            val on = app.tTotal == m * 60
+                            Box(
+                                (if (festive) Modifier.weight(1f) else Modifier.width(72.dp))
+                                    .height(40.dp).clip(RoundedCornerShape(20.dp))
+                                    .background(Color.White.copy(alpha = if (on) 1f else 0.5f))
+                                    .clickable(role = Role.Button) { app.setDuration(m) },
+                                contentAlignment = Alignment.Center
+                            ) { T("$m мин", 14, FontWeight.Bold, Color(0xFF2A2440)) }
+                        }
                     }
-                }
 
-                // Занятия: листаются вбок, последняя плитка — «Своё»
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    d.acts.forEach { a ->
-                        val on = a.id == app.tAct
-                        ActTile(a.emoji, a.title, on) { app.pickAct(a) }
+                    // Занятия: листаются вбок, последняя плитка — «Своё»
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        d.acts.forEach { a ->
+                            val on = a.id == app.tAct
+                            ActTile(a.emoji, a.title, on, if (festive) c.ink else Color.White) { app.pickAct(a) }
+                        }
+                        ActTile("＋", "Своё", false, if (festive) c.ink else Color.White) { editing = Activity("", "", "🎨", 30, 5, 0) }
                     }
-                    ActTile("＋", "Своё", false) { editing = Activity("", "", "🎨", 30, 5, 0) }
                 }
             }
 
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 // ---------- Цели недели ----------
-                Row(Modifier.padding(start = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    T("Цели недели", 18, FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                    // Кнопка открывает настройки выбранного сейчас занятия
-                    Row(
-                        Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(c.card)
-                            .clickable(onClickLabel = "Изменить «${cur.title}»", role = Role.Button) { editing = cur }
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        PIcon("pen", c.accentDeep, 16.dp, stroke = 2f)
-                        T("Изменить", 13, FontWeight.Bold, c.accentDeep)
+                Column(
+                    if (festive) Modifier.fillMaxWidth().card(c.card.copy(alpha = 0.84f), 28.dp).padding(14.dp)
+                    else Modifier,
+                    verticalArrangement = Arrangement.spacedBy(if (festive) 8.dp else 14.dp)
+                ) {
+                    Row(Modifier.padding(start = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        T("Цели недели", 18, FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                        // Кнопка открывает настройки выбранного сейчас занятия
+                        Row(
+                            Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(c.card)
+                                .clickable(onClickLabel = "Изменить «${cur.title}»", role = Role.Button) { editing = cur }
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            PIcon("pen", c.accentDeep, 16.dp, stroke = 2f)
+                            T("Изменить", 13, FontWeight.Bold, c.accentDeep)
+                        }
                     }
+                    T(
+                        "Нажми на карточку занятия, чтобы поменять название, значок, длительность или цель.",
+                        12, FontWeight.SemiBold, c.faint, Modifier.padding(horizontal = 4.dp), lineHeight = 16
+                    )
                 }
-                T(
-                    "Нажми на карточку занятия, чтобы поменять название, значок, длительность или цель.",
-                    12, FontWeight.SemiBold, c.faint, Modifier.padding(horizontal = 4.dp), lineHeight = 16
-                )
                 val monday = today.with(DayOfWeek.MONDAY)
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 10.dp),
@@ -249,7 +271,14 @@ fun FocusScreen(app: AppState) {
                 }
 
                 // ---------- Музыка ----------
-                MusicCard()
+                if (festive && Music.tracks.isNotEmpty()) {
+                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))) {
+                        WinterBackdrop(R.drawable.winter_music, Modifier.matchParentSize())
+                        MusicCard(festive = true, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 18.dp, bottom = 128.dp))
+                    }
+                } else {
+                    MusicCard()
+                }
 
                 // ---------- Обзор ----------
                 Column(
@@ -336,7 +365,7 @@ fun FocusScreen(app: AppState) {
 }
 
 @Composable
-private fun ActTile(emoji: String, title: String, on: Boolean, onClick: () -> Unit) {
+private fun ActTile(emoji: String, title: String, on: Boolean, labelColor: Color, onClick: () -> Unit) {
     Column(
         Modifier.width(68.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -353,7 +382,7 @@ private fun ActTile(emoji: String, title: String, on: Boolean, onClick: () -> Un
                 .border(1.dp, Color.White.copy(alpha = if (on) 0f else 0.35f), RoundedCornerShape(22.dp)),
             contentAlignment = Alignment.Center
         ) { T(emoji, 28, FontWeight.Normal, Color(0xFF2A2440), lineHeight = 32) }
-        T(title, 12, FontWeight.Bold, Color.White, align = TextAlign.Center, maxLines = 2, lineHeight = 14)
+        T(title, 12, FontWeight.Bold, labelColor, align = TextAlign.Center, maxLines = 2, lineHeight = 14)
     }
 }
 
@@ -490,7 +519,7 @@ private fun Chart(labels: List<String>, values: List<Double>) {
 
 /** Музыка: играет и при открытом приложении, и в фоне при выключенном экране. */
 @Composable
-private fun MusicCard() {
+private fun MusicCard(festive: Boolean = false, modifier: Modifier = Modifier) {
     val c = LocalP.current
     val tracks = Music.tracks
     if (tracks.isEmpty()) return
@@ -503,7 +532,9 @@ private fun MusicCard() {
     val cur = tracks.getOrNull(Music.index)
     val dur = Music.duration
     Column(
-        Modifier.fillMaxWidth().card(c.card, 28.dp).padding(16.dp),
+        modifier.fillMaxWidth()
+            .card(if (festive) c.card.copy(alpha = if (c.dark) 0.9f else 0.87f) else c.card, 28.dp)
+            .padding(if (festive) 14.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -533,35 +564,50 @@ private fun MusicCard() {
                 }
             }
         }
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            CircleButton("prev", "Предыдущий трек", { Music.prev() }, bg = c.chip, size = 48.dp, iconSize = 20.dp)
-            Box(
-                Modifier.size(62.dp).clip(CircleShape).background(c.accentDeep)
-                    .clickable(onClickLabel = if (Music.playing) "Пауза" else "Играть", role = Role.Button) { Music.toggle() }
-                    .semantics { contentDescription = if (Music.playing) "Пауза" else "Играть" },
-                contentAlignment = Alignment.Center
-            ) { PIcon(if (Music.playing) "pause" else "play", c.onAccent, 26.dp, filled = true) }
-            CircleButton("next", "Следующий трек", { Music.next() }, bg = c.chip, size = 48.dp, iconSize = 20.dp)
-        }
-        tracks.forEachIndexed { i, t ->
-            val on = i == Music.index
+        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            val flakeSpace = ((maxWidth - 194.dp) / 2).coerceAtMost(42.dp)
+            if (festive && flakeSpace >= 20.dp) {
+                NeonSnowflake(Modifier.align(Alignment.CenterStart).size(flakeSpace))
+            }
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .background(if (on) c.chip else Color.Transparent)
-                    .clickable(onClickLabel = t.title, role = Role.Button) { if (on) Music.toggle() else Music.play(i) }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-                    PIcon(if (on && Music.playing) "pause" else "play", if (on) c.accentDeep else c.faint, 16.dp, filled = true)
+                CircleButton("prev", "Предыдущий трек", { Music.prev() }, bg = c.chip, size = 48.dp, iconSize = 20.dp)
+                Box(
+                    Modifier.size(62.dp).clip(CircleShape).background(c.accentDeep)
+                        .clickable(onClickLabel = if (Music.playing) "Пауза" else "Играть", role = Role.Button) { Music.toggle() }
+                        .semantics { contentDescription = if (Music.playing) "Пауза" else "Играть" },
+                    contentAlignment = Alignment.Center
+                ) { PIcon(if (Music.playing) "pause" else "play", c.onAccent, 26.dp, filled = true) }
+                CircleButton("next", "Следующий трек", { Music.next() }, bg = c.chip, size = 48.dp, iconSize = 20.dp)
+            }
+        }
+        val trackList = if (festive) {
+            Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())
+        } else Modifier
+        Column(trackList, verticalArrangement = Arrangement.spacedBy(if (festive) 0.dp else 12.dp)) {
+            tracks.forEachIndexed { i, t ->
+                val on = i == Music.index
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .background(if (on) c.chip else Color.Transparent)
+                        .clickable(onClickLabel = t.title, role = Role.Button) { if (on) Music.toggle() else Music.play(i) }
+                        .heightIn(min = if (festive) 40.dp else 0.dp)
+                        .padding(horizontal = if (festive) 2.dp else 12.dp, vertical = if (festive) 3.dp else 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (festive) 8.dp else 12.dp)
+                ) {
+                    Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                        PIcon(if (on && Music.playing) "pause" else "play", if (on) c.accentDeep else c.faint, 16.dp, filled = true)
+                    }
+                    T(t.title, 15, if (on) FontWeight.ExtraBold else FontWeight.Bold, if (on) c.accentDeep else c.ink, Modifier.weight(1f), maxLines = 1)
+                    if (t.durationMs > 0) T(Fmt.mmss((t.durationMs / 1000).toInt()), 13, FontWeight.SemiBold, c.muted)
                 }
-                T(t.title, 15, if (on) FontWeight.ExtraBold else FontWeight.Bold, if (on) c.accentDeep else c.ink, Modifier.weight(1f), maxLines = 1)
-                if (t.durationMs > 0) T(Fmt.mmss((t.durationMs / 1000).toInt()), 13, FontWeight.SemiBold, c.muted)
+                if (festive && i < tracks.lastIndex) {
+                    Box(Modifier.fillMaxWidth().padding(start = 36.dp).height(1.dp).background(c.line))
+                }
             }
         }
     }

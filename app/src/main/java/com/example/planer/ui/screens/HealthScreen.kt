@@ -2,6 +2,7 @@ package com.example.planer.ui.screens
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,12 +29,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.planer.Nav
+import com.example.planer.R
 import com.example.planer.Tab
 import com.example.planer.data.AppState
 import com.example.planer.data.Fmt
@@ -43,6 +48,7 @@ import com.example.planer.ui.components.CircleButton
 import com.example.planer.ui.components.PIcon
 import com.example.planer.ui.components.Page
 import com.example.planer.ui.components.T
+import com.example.planer.ui.components.WinterBackdrop
 import com.example.planer.ui.components.card
 import com.example.planer.ui.theme.LocalP
 import java.time.LocalDate
@@ -58,7 +64,7 @@ private val moods = listOf(
 )
 
 @Composable
-fun HealthScreen(app: AppState, nav: Nav) {
+fun HealthScreen(app: AppState, nav: Nav, festive: Boolean = false) {
     val c = LocalP.current
     val d = app.data
     val today = LocalDate.now()
@@ -66,7 +72,12 @@ fun HealthScreen(app: AppState, nav: Nav) {
     val ctx = LocalContext.current
     fun g(light: List<Color>, darkC: List<Color>) = Brush.linearGradient(if (dark) darkC else light)
 
-    Page(c.pageBrush, gap = 14.dp) {
+    val frost = if (festive) Modifier.border(3.dp, Color.White.copy(alpha = if (dark) 0.25f else 0.9f), RoundedCornerShape(30.dp)) else Modifier
+    val winterPanel = if (festive) c.card.copy(alpha = if (dark) 0.88f else 0.86f) else c.card
+    Page(
+        c.pageBrush, gap = if (festive) 10.dp else 14.dp,
+        backdrop = if (festive) { { WinterBackdrop(R.drawable.winter_health, Modifier.matchParentSize()) } } else null
+    ) {
         Column(Modifier.padding(horizontal = 4.dp)) {
             T(Fmt.dayFull(today), 14, FontWeight.SemiBold, c.muted)
             T("Здоровье", 34, FontWeight.ExtraBold, letterSpacing = -0.5f)
@@ -102,21 +113,30 @@ fun HealthScreen(app: AppState, nav: Nav) {
         Row(
             Modifier.fillMaxWidth()
                 .card(g(listOf(Color(0xFFFDE7F3), Color(0xFFF8D6EC), Color(0xFFECD8F7)), listOf(Color(0xFF3A2A3E), Color(0xFF33283F))), 30.dp)
-                .padding(18.dp),
+                .then(frost)
+                .padding(if (festive) 16.dp else 18.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
+            val ringSize = if (festive) 108.dp else 120.dp
+            Box(Modifier.size(ringSize), contentAlignment = Alignment.Center) {
                 val ring = Color(0xFFE58BC2)
                 val track = Color.White.copy(alpha = if (dark) 0.12f else 0.85f)
                 val sweep = if (day == null) 0f else 360f * minOf(day, len) / len
-                Canvas(Modifier.size(120.dp)) {
+                Canvas(Modifier.size(ringSize)) {
                     val sw = 13.dp.toPx()
                     val inset = sw / 2 + 4.dp.toPx()
                     val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
                     drawArc(track, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(sw))
                     if (sweep > 0f) {
                         drawArc(ring, -90f, sweep, false, Offset(inset, inset), arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+                    }
+                    if (festive) {
+                        drawArc(
+                            Color.White.copy(alpha = if (dark) 0.55f else 1f),
+                            220f, 100f, false, Offset(inset, inset), arcSize,
+                            style = Stroke(sw + 3.dp.toPx(), cap = StrokeCap.Round)
+                        )
                     }
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -130,17 +150,24 @@ fun HealthScreen(app: AppState, nav: Nav) {
                 T(hint, 13, FontWeight.SemiBold, c.muted, lineHeight = 17)
                 Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(
-                        Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.card)
+                        (if (festive) Modifier.weight(1f) else Modifier)
+                            .height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.card)
                             .clickable(role = Role.Button) { app.update { it.copy(cycleStart = today) } }
-                            .padding(horizontal = 12.dp),
+                            .padding(horizontal = if (festive) 4.dp else 12.dp),
                         contentAlignment = Alignment.Center
                     ) { T("Сегодня", 13, FontWeight.Bold) }
                     Box(
-                        Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.tile)
+                        (if (festive) Modifier.weight(1f) else Modifier)
+                            .height(40.dp).clip(RoundedCornerShape(20.dp)).background(if (festive) c.card else c.tile)
                             .clickable(role = Role.Button) { pickStart() }
-                            .padding(horizontal = 12.dp),
+                            .padding(horizontal = if (festive) 4.dp else 12.dp),
                         contentAlignment = Alignment.Center
-                    ) { T(if (day == null) "Другая дата" else "Изменить", 13, FontWeight.Bold) }
+                    ) {
+                        T(
+                            if (day == null) "Другая дата" else "Изменить", 13, FontWeight.Bold,
+                            align = TextAlign.Center, lineHeight = if (festive) 14 else null
+                        )
+                    }
                 }
             }
         }
@@ -151,68 +178,90 @@ fun HealthScreen(app: AppState, nav: Nav) {
         // Вода
         val glassesGoal = (d.waterGoal / 250).coerceIn(4, 16)
         val drunk = d.water[today] ?: 0
-        Column(
-            Modifier.fillMaxWidth()
-                .card(g(listOf(Color(0xFFE6F2FD), Color(0xFFDCE6FB), Color(0xFFE4DCF8)), listOf(Color(0xFF243246), Color(0xFF2A2A45))), 30.dp)
-                .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                T("Вода", 18, FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                T("${drunk * 250} из ${d.waterGoal} мл", 14, FontWeight.Bold)
-            }
-            (1..glassesGoal).chunked(8).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    row.forEach { i ->
-                        val full = i <= drunk
-                        Box(
-                            Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp))
-                                .background(Color.White.copy(alpha = if (dark) 0.08f else 0.65f))
-                                .clickable(role = Role.Button) {
-                                    app.update { s ->
-                                        val cur = s.water[today] ?: 0
-                                        s.copy(water = s.water + (today to if (cur == i) i - 1 else i))
+        Box(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .card(g(listOf(Color(0xFFE6F2FD), Color(0xFFDCE6FB), Color(0xFFE4DCF8)), listOf(Color(0xFF243246), Color(0xFF2A2A45))), 30.dp)
+                    .then(frost)
+                    .padding(
+                        start = if (festive) 16.dp else 18.dp, end = if (festive) 16.dp else 18.dp,
+                        top = if (festive) 12.dp else 16.dp, bottom = if (festive) 14.dp else 18.dp
+                    ),
+                verticalArrangement = Arrangement.spacedBy(if (festive) 8.dp else 12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    T("Вода", 18, FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                    T("${drunk * 250} из ${d.waterGoal} мл", 14, FontWeight.Bold)
+                }
+                (1..glassesGoal).chunked(8).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        row.forEach { i ->
+                            val full = i <= drunk
+                            Box(
+                                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp))
+                                    .background(Color.White.copy(alpha = if (dark) 0.08f else 0.65f))
+                                    .clickable(role = Role.Button) {
+                                        app.update { s ->
+                                            val cur = s.water[today] ?: 0
+                                            s.copy(water = s.water + (today to if (cur == i) i - 1 else i))
+                                        }
                                     }
+                                    .semantics { contentDescription = "Стакан $i из $glassesGoal" },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (full) PIcon("drop", Color(0xFFA9C8F5), 22.dp, filled = true)
+                                    PIcon("drop", Color(0xFF5A86D0), 22.dp)
                                 }
-                                .semantics { contentDescription = "Стакан $i из $glassesGoal" },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                if (full) PIcon("drop", Color(0xFFA9C8F5), 22.dp, filled = true)
-                                PIcon("drop", Color(0xFF5A86D0), 22.dp)
                             }
                         }
+                        repeat(8 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    repeat(8 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
+                Bar(
+                    drunk.toFloat() / glassesGoal, 6.dp, Color.White.copy(alpha = if (dark) 0.1f else 0.7f),
+                    Brush.horizontalGradient(listOf(Color(0xFFA9D4F5), Color(0xFF9AA8F0)))
+                )
             }
-            Bar(
-                drunk.toFloat() / glassesGoal, 6.dp, Color.White.copy(alpha = if (dark) 0.1f else 0.7f),
-                Brush.horizontalGradient(listOf(Color(0xFFA9D4F5), Color(0xFF9AA8F0)))
-            )
+
+            if (festive) {
+                Image(
+                    painterResource(R.drawable.winter_candy_cane), contentDescription = null,
+                    modifier = Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 12.dp).size(42.dp)
+                )
+            }
         }
 
         // Настроение
         val curMood = d.mood[today]
         Column(
-            Modifier.fillMaxWidth().card(c.card, 30.dp).padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            Modifier.fillMaxWidth().card(winterPanel, 30.dp).then(frost)
+                .padding(start = 12.dp, end = 12.dp, top = if (festive) 12.dp else 16.dp, bottom = if (festive) 12.dp else 14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (festive) 6.dp else 12.dp)
         ) {
             T("Как настроение?", 18, FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 6.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 moods.forEach { m ->
                     val on = m.id == curMood
-                    var mod = Modifier.weight(1f).height(76.dp).clip(RoundedCornerShape(22.dp))
+                    var mod = Modifier.weight(1f).height(if (festive) 63.dp else 76.dp).clip(RoundedCornerShape(22.dp))
                     mod = if (on) {
                         mod.background(if (dark) Brush.linearGradient(listOf(c.lilac, c.pink)) else Brush.linearGradient(m.light))
                             .border(2.dp, Color(0xFFB9A6EE), RoundedCornerShape(22.dp))
-                    } else mod.background(if (dark) c.chip else Color(0xFFF7F4FC))
+                    } else mod.background(if (dark || festive) c.chip else Color(0xFFF7F4FC))
                     Column(
                         mod.clickable(role = Role.RadioButton) { app.update { it.copy(mood = it.mood + (today to m.id)) } },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
                     ) {
-                        PIcon("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 10v.01M15 10v.01" + m.mouth, c.ink, 28.dp)
+                        Box {
+                            PIcon("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 10v.01M15 10v.01" + m.mouth, c.ink, 28.dp)
+                            if (festive && m.id == "great") {
+                                Image(
+                                    painterResource(R.drawable.winter_santa_hat), contentDescription = null,
+                                    modifier = Modifier.align(Alignment.TopStart).offset(x = (-10).dp, y = (-10).dp).size(23.dp)
+                                )
+                            }
+                        }
                         T(m.name, 11, FontWeight.Bold, maxLines = 1)
                     }
                 }

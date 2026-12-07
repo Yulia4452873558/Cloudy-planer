@@ -16,6 +16,8 @@ android {
         versionCode = 4
         versionName = "1.0.3"
 
+        buildConfigField("String", "ADS_INTERSTITIAL_ID", "\"R-M-20239167-3\"")
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -43,12 +45,12 @@ android {
     productFlavors {
         create("rustore") {
             dimension = "store"
-            buildConfigField("String", "ADS_INTERSTITIAL_ID", "\"R-M-20203104-3\"")
+            buildConfigField("String[]", "ADS_APP_OPEN_IDS", "{\"R-M-20239659-4\", \"R-M-20247370-4\"}")
             buildConfigField("String", "ADS_NATIVE_ID", "\"R-M-20203104-2\"")
         }
         create("huawei") {
             dimension = "store"
-            buildConfigField("String", "ADS_INTERSTITIAL_ID", "\"R-M-20239167-1\"")
+            buildConfigField("String[]", "ADS_APP_OPEN_IDS", "{}")
             buildConfigField("String", "ADS_NATIVE_ID", "\"R-M-20239167-2\"")
         }
     }

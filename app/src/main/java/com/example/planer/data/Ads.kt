@@ -2,12 +2,15 @@ package com.example.planer.data
 
 import android.app.Activity
 import android.content.Context
-import android.content.pm.ApplicationInfo
-import android.util.Log
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.planer.BuildConfig
+import com.yandex.mobile.ads.appopenad.AppOpenAd
+import com.yandex.mobile.ads.appopenad.AppOpenAdEventListener
+import com.yandex.mobile.ads.appopenad.AppOpenAdLoadListener
+import com.yandex.mobile.ads.appopenad.AppOpenAdLoader
 import com.yandex.mobile.ads.common.AdError
 import com.yandex.mobile.ads.common.AdRequest
 import com.yandex.mobile.ads.common.AdRequestError
@@ -20,6 +23,7 @@ import com.yandex.mobile.ads.interstitial.InterstitialAdLoader
 import com.yandex.mobile.ads.nativeads.NativeAd
 import com.yandex.mobile.ads.nativeads.NativeAdLoadListener
 import com.yandex.mobile.ads.nativeads.NativeAdLoader
+import java.lang.ref.WeakReference
 
 /**
  * Реклама Яндекса (Yandex Mobile Ads SDK 8).
@@ -48,9 +52,8 @@ object Ads {
         private set
     private var initStarted = false
 
-    private fun debug(ctx: Context) = (ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-    private fun interstitialId(ctx: Context) = if (BuildConfig.DEBUG) DEMO_INTERSTITIAL_ID else INTERSTITIAL_ID
-    private fun nativeId(ctx: Context) = if (BuildConfig.DEBUG) DEMO_NATIVE_ID else NATIVE_ID
+    private fun interstitialId() = if (BuildConfig.DEBUG) DEMO_INTERSTITIAL_ID else INTERSTITIAL_ID
+    private fun nativeId() = if (BuildConfig.DEBUG) DEMO_NATIVE_ID else NATIVE_ID
 
     /** Вызывается один раз при запуске (MainActivity.onCreate). */
     fun init(ctx: Context) {
@@ -59,14 +62,111 @@ object Ads {
         val app = ctx.applicationContext
         YandexAds.initialize(app) {
             ready = true
+            preloadAppOpen(app)
             preloadInterstitial(app)
         }
+    }
+
+    private const val COLD_START_WINDOW_MS = 1_000L
+    private const val APP_OPEN_BACKGROUND_MS = 30_000L
+    private val appOpenIds = if (BuildConfig.DEBUG && BuildConfig.ADS_APP_OPEN_IDS.isNotEmpty()) {
+        arrayOf("demo-appopenad-yandex")
+    } else {
+        BuildConfig.ADS_APP_OPEN_IDS
+    }
+    private var appOpenAd: AppOpenAd? = null
+    private var appOpenLoader: AppOpenAdLoader? = null
+    private var appOpenShowing = false
+    private var appOpenActivity = WeakReference<Activity>(null)
+    private var coldStartDeadline: Long? = null
+    private var appOpenActivitySeen = false
+    private var stoppedAt: Long? = null
+
+    fun onActivityResumed(activity: Activity) {
+        if (appOpenIds.isEmpty()) return
+        val now = SystemClock.elapsedRealtime()
+        appOpenActivity = WeakReference(activity)
+        if (!appOpenActivitySeen) {
+            appOpenActivitySeen = true
+            coldStartDeadline = now + COLD_START_WINDOW_MS
+        }
+        val returnedFromBackground = stoppedAt?.let { now - it >= APP_OPEN_BACKGROUND_MS } == true
+        stoppedAt = null
+        if (returnedFromBackground || coldStartDeadline?.let { now <= it } == true) {
+            showAppOpen(activity)
+        }
+        preloadAppOpen(activity.applicationContext)
+    }
+
+    fun onActivityPaused(activity: Activity) {
+        if (appOpenActivity.get() === activity) coldStartDeadline = null
+    }
+
+    fun onActivityStopped(activity: Activity) {
+        if (appOpenActivity.get() !== activity) return
+        appOpenActivity.clear()
+        coldStartDeadline = null
+        if (!activity.isChangingConfigurations && !appOpenShowing && !interstitialShowing) {
+            stoppedAt = SystemClock.elapsedRealtime()
+        }
+    }
+
+    private fun preloadAppOpen(app: Context) {
+        if (!ready || appOpenIds.isEmpty() || appOpenAd != null || appOpenLoader != null || appOpenShowing) return
+        val loader = AppOpenAdLoader(app)
+        appOpenLoader = loader
+        var index = 0
+        val listener = object : AppOpenAdLoadListener {
+            override fun onAdLoaded(ad: AppOpenAd) {
+                appOpenLoader = null
+                appOpenAd = ad
+                if (coldStartDeadline?.let { SystemClock.elapsedRealtime() <= it } == true) {
+                    appOpenActivity.get()?.let(::showAppOpen)
+                }
+            }
+
+            override fun onAdFailedToLoad(error: AdRequestError) {
+                index++
+                val fallbackId = appOpenIds.getOrNull(index)
+                if (fallbackId == null) {
+                    appOpenLoader = null
+                } else {
+                    loader.loadAd(AdRequest.Builder(fallbackId).build(), this)
+                }
+            }
+        }
+        loader.loadAd(AdRequest.Builder(appOpenIds.first()).build(), listener)
+    }
+
+    private fun showAppOpen(activity: Activity) {
+        if (activity.isFinishing || activity.isDestroyed || appOpenShowing || interstitialShowing
+        ) return
+        val ad = appOpenAd ?: return
+        appOpenAd = null
+        coldStartDeadline = null
+        appOpenShowing = true
+        val app = activity.applicationContext
+        ad.setAdEventListener(object : AppOpenAdEventListener {
+            override fun onAdShown() {}
+            override fun onAdClicked() {}
+            override fun onAdImpression(impressionData: ImpressionData?) {}
+            override fun onAdFailedToShow(adError: AdError) = finish()
+            override fun onAdDismissed() = finish()
+
+            private fun finish() {
+                ad.setAdEventListener(null)
+                appOpenShowing = false
+                preloadAppOpen(app)
+            }
+        })
+        ad.show(activity)
     }
 
     // ---------- Межстраничная ----------
 
     private var interstitialLoader: InterstitialAdLoader? = null
     private var interstitial: InterstitialAd? = null
+    private var interstitialShowing = false
     private var interstitialLoading = false
     private var interstitialFailures = 0
 
@@ -77,7 +177,7 @@ object Ads {
         val loader = interstitialLoader ?: InterstitialAdLoader(app).also { interstitialLoader = it }
         interstitialLoading = true
         loader.loadAd(
-            AdRequest.Builder(interstitialId(app)).build(),
+            AdRequest.Builder(interstitialId()).build(),
             object : InterstitialAdLoadListener {
                 override fun onAdLoaded(ad: InterstitialAd) {
                     interstitialLoading = false
@@ -95,6 +195,7 @@ object Ads {
 
     /** Показать межстраничную рекламу, если она уже загружена. */
     fun showInterstitial(activity: Activity) {
+        if (appOpenShowing || interstitialShowing) return
         val ad = interstitial
         if (ad == null) {
             interstitialFailures = 0
@@ -102,17 +203,22 @@ object Ads {
             return
         }
         interstitial = null
+        interstitialShowing = true
         val app = activity.applicationContext
         ad.setAdEventListener(object : InterstitialAdEventListener {
             override fun onAdShown() {}
 
             override fun onAdFailedToShow(adError: AdError) {
-                ad.setAdEventListener(null)
-                preloadInterstitial(app)
+                finish()
             }
 
             override fun onAdDismissed() {
+                finish()
+            }
+
+            private fun finish() {
                 ad.setAdEventListener(null)
+                interstitialShowing = false
                 preloadInterstitial(app)
             }
 
@@ -147,7 +253,7 @@ object Ads {
         slot.loader = loader // держим ссылку, пока идёт загрузка
         slot.loading = true
         loader.loadAd(
-            AdRequest.Builder(nativeId(ctx)).build(),
+            AdRequest.Builder(nativeId()).build(),
             object : NativeAdLoadListener {
                 override fun onAdLoaded(nativeAd: NativeAd) {
                     slot.loading = false

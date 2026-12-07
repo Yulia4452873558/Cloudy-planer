@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -117,9 +118,11 @@ fun Page(
     /** Высота закреплённой снизу кнопки. Если задана, область прокрутки
      *  заканчивается над кнопкой и над клавиатурой — поле ввода не перекрывается. */
     bottomBar: Dp? = null,
+    backdrop: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Box(Modifier.fillMaxSize().background(background)) {
+        backdrop?.invoke(this)
         var viewport = Modifier.fillMaxSize()
         if (bottomBar != null) {
             viewport = viewport
@@ -338,7 +341,10 @@ fun Field(
     singleLine: Boolean = true,
     bg: Color = LocalP.current.chip,
     size: Int = 17,
-    minHeight: Dp = 52.dp
+    minHeight: Dp = 52.dp,
+    cornerRadius: Dp = 18.dp,
+    endPadding: Dp = 16.dp,
+    placeholderColor: Color = LocalP.current.faint
 ) {
     val c = LocalP.current
     BasicTextField(
@@ -352,11 +358,16 @@ fun Field(
         decorationBox = { inner ->
             Box(
                 Modifier.fillMaxWidth().then(Modifier.height(if (singleLine) minHeight else 96.dp))
-                    .clip(RoundedCornerShape(18.dp)).background(bg)
-                    .padding(PaddingValues(horizontal = 16.dp, vertical = if (singleLine) 0.dp else 12.dp)),
+                    .clip(RoundedCornerShape(cornerRadius)).background(bg)
+                    .padding(PaddingValues(
+                        start = 16.dp, end = endPadding,
+                        top = if (singleLine) 0.dp else 12.dp, bottom = if (singleLine) 0.dp else 12.dp
+                    )),
                 contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart
             ) {
-                if (value.isEmpty()) T(placeholder, size, FontWeight.SemiBold, c.faint)
+                if (value.isEmpty()) {
+                    T(placeholder, size, FontWeight.SemiBold, placeholderColor, maxLines = if (singleLine) 1 else 3)
+                }
                 inner()
             }
         }

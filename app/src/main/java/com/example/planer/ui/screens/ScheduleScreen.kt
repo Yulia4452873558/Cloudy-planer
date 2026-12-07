@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.planer.Nav
+import com.example.planer.R
 import com.example.planer.Screen
 import com.example.planer.data.AppState
 import com.example.planer.data.Fmt
@@ -38,31 +39,43 @@ import com.example.planer.ui.components.IconTile
 import com.example.planer.ui.components.NativeAdCard
 import com.example.planer.ui.components.Page
 import com.example.planer.ui.components.T
+import com.example.planer.ui.components.WinterBackdrop
 import com.example.planer.ui.components.card
 import com.example.planer.ui.theme.LocalP
 import java.time.LocalDate
 
 @Composable
-fun ScheduleScreen(app: AppState, nav: Nav) {
+fun ScheduleScreen(app: AppState, nav: Nav, festive: Boolean = false) {
     val c = LocalP.current
     val today = LocalDate.now()
     val items = app.data.dueOn(today).filter { it.time != null }
     val done = items.count { it.doneOn(today) }
 
-    Page(SolidColor(c.bg)) {
+    val panel = if (festive) c.card.copy(alpha = if (c.dark) 0.88f else 0.86f) else c.card
+    Page(
+        SolidColor(c.bg),
+        backdrop = if (festive) {
+            {
+                WinterBackdrop(
+                    R.drawable.winter_schedule, Modifier.matchParentSize(),
+                    artBottomInset = 50.dp, artBottomColor = Color(0xFFCAB9F3)
+                )
+            }
+        } else null
+    ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
                 T(Fmt.dayFull(today), 14, FontWeight.SemiBold, c.muted)
                 T("Расписание", 34, FontWeight.ExtraBold, letterSpacing = -0.5f)
             }
             Box(
-                Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(c.card).padding(horizontal = 14.dp),
+                Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(panel).padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center
             ) { T("$done из ${items.size}", 14, FontWeight.ExtraBold, c.accentDeep) }
         }
 
         if (items.isEmpty()) {
-            Box(Modifier.fillMaxWidth().card(c.card, 24.dp).padding(24.dp)) {
+            Box(Modifier.fillMaxWidth().card(panel, 24.dp).padding(24.dp)) {
                 T("Укажи время у задач и привычек — и они появятся здесь по часам.", 15, FontWeight.SemiBold, c.muted)
             }
             NativeAdCard("schedule")
@@ -88,8 +101,8 @@ fun ScheduleScreen(app: AppState, nav: Nav) {
                     Spacer(Modifier.width(10.dp))
                     Row(
                         Modifier.weight(1f).padding(bottom = 10.dp)
-                            .heightIn(min = (64 + (t.duration / 30).coerceAtMost(4) * 8).dp)
-                            .card(c.card, 22.dp)
+                            .heightIn(min = ((if (festive) 58 else 64) + (t.duration / 30).coerceAtMost(4) * 8).dp)
+                            .card(panel, 22.dp)
                             .clickable(onClickLabel = "Изменить", role = Role.Button) { nav.push(Screen.TaskEdit(t.id, today)) }
                             .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically

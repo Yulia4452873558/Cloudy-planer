@@ -1,12 +1,16 @@
 package com.example.planer.ui.components
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Outline
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -89,9 +93,16 @@ private class AdCard(ctx: Context, private val compact: Boolean) {
     private val title = text(ctx, 15f, extra).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
     private val favicon = ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
     private val domain = text(ctx, 12f, semi).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-    private val feedback = ImageView(ctx).apply {
-        setImageResource(R.drawable.ic_ad_feedback)
-        scaleType = ImageView.ScaleType.CENTER
+    private val feedbackRipple = RippleDrawable(
+        ColorStateList.valueOf(Color.Transparent.toArgb()),
+        null,
+        GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.White.toArgb())
+        }
+    )
+    private val feedback = AdFeedbackView(ctx).apply {
+        background = feedbackRipple
         contentDescription = "Пожаловаться на рекламу"
     }
     private val sponsored = chip(ctx)
@@ -239,6 +250,7 @@ private class AdCard(ctx: Context, private val compact: Boolean) {
         price.setTextColor(c.ink.toArgb())
         warning.setTextColor(c.faint.toArgb())
         feedback.setColorFilter(c.faint.toArgb())
+        feedbackRipple.setColor(ColorStateList.valueOf(c.ink.copy(alpha = 0.14f).toArgb()))
         for (t in listOf(sponsored, age)) {
             t.setTextColor(c.accentDeep.toArgb())
             t.background = pill(chipBg, dpf(12))
@@ -305,6 +317,32 @@ private class AdCard(ctx: Context, private val compact: Boolean) {
         ResourcesCompat.getFont(ctx, id)
     } catch (e: Exception) {
         null
+    }
+}
+
+private class AdFeedbackView(context: Context) : ImageView(context) {
+    private val dots: Drawable? = context.getDrawable(R.drawable.ic_ad_feedback)
+
+    init {
+        scaleType = ScaleType.CENTER
+        setImageDrawable(dots)
+    }
+
+    override fun setImageDrawable(drawable: Drawable?) {
+        // SDK может подставить стандартную иконку после привязки объявления.
+        super.setImageDrawable(dots ?: drawable)
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val handled = super.dispatchTouchEvent(event)
+        // Обработчик SDK может забрать событие раньше ImageView.onTouchEvent.
+        isPressed = handled && when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> true
+            MotionEvent.ACTION_MOVE -> event.x >= 0 && event.x < width &&
+                event.y >= 0 && event.y < height
+            else -> false
+        }
+        return handled
     }
 }
 

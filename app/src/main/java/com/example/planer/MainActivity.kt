@@ -14,7 +14,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.core.content.ContextCompat
 import com.example.planer.data.Ads
 import com.example.planer.data.AppState
@@ -22,9 +26,15 @@ import com.example.planer.data.FocusTimer
 import com.example.planer.data.Music
 import com.example.planer.data.Reminders
 import com.example.planer.data.ThemeMode
+import com.example.planer.ui.components.NewYearSplash
+import com.example.planer.ui.components.isNewYearSeason
 import com.example.planer.ui.theme.PlanerTheme
+import java.time.LocalDate
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+
+    private var currentDate by mutableStateOf(LocalDate.now())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,9 +43,19 @@ class MainActivity : ComponentActivity() {
         Reminders.createChannel(this)
         Reminders.scheduleNext(this)
         app.restoreTimer()
+        val holidaySplash = savedInstanceState == null && currentDate.isNewYearSeason() &&
+            !intent.getBooleanExtra(FocusTimer.EXTRA_OPEN_FOCUS, false)
         openFocusFrom(intent)
         Ads.init(this)
         setContent {
+            var showSplash by remember { mutableStateOf(holidaySplash) }
+            LaunchedEffect(Unit) {
+                if (showSplash) {
+                    withFrameNanos { }
+                    delay(1_250)
+                    showSplash = false
+                }
+            }
             val systemDark = isSystemInDarkTheme()
             val dark = when (app.data.theme) {
                 ThemeMode.LIGHT -> false
@@ -55,8 +75,8 @@ class MainActivity : ComponentActivity() {
             val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                 if (granted) Reminders.scheduleNext(this@MainActivity)
             }
-            LaunchedEffect(app.data.onboarded) {
-                if (app.data.onboarded && Build.VERSION.SDK_INT >= 33 &&
+            LaunchedEffect(app.data.onboarded, showSplash) {
+                if (!showSplash && app.data.onboarded && Build.VERSION.SDK_INT >= 33 &&
                     ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 ) {
                     askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -65,7 +85,8 @@ class MainActivity : ComponentActivity() {
 
             val nav = remember { Nav(if (app.data.onboarded) Screen.Main(Tab.TODAY) else Screen.Welcome) }
             PlanerTheme(dark) {
-                PlanerApp(app, nav)
+                if (showSplash) NewYearSplash(currentDate)
+                else PlanerApp(app, nav, festive = currentDate.isNewYearSeason())
             }
         }
     }
@@ -77,13 +98,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        Ads.onActivityStopped(this)
         Music.disconnect()
     }
 
     override fun onResume() {
         super.onResume()
+        currentDate = LocalDate.now()
         val app = AppState.get(this)
         app.markVisit()
+        Ads.onActivityResumed(this)
         app.restoreTimer() // время таймера пересчитывается после возврата в приложение
     }
 
@@ -103,6 +127,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        Ads.onActivityPaused(this)
         val app = AppState.get(this)
         app.tick()
         app.flush(false)

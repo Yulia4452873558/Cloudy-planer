@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.planer.Nav
+import com.example.planer.R
 import com.example.planer.Screen
 import com.example.planer.data.AppState
 import com.example.planer.data.Fmt
@@ -59,6 +61,8 @@ import com.example.planer.ui.components.Pill
 import com.example.planer.ui.components.SwipeToDelete
 import com.example.planer.ui.components.NativeAdCard
 import com.example.planer.ui.components.T
+import com.example.planer.ui.components.WinterBackdrop
+import com.example.planer.ui.components.WinterCloud
 import com.example.planer.ui.components.card
 import com.example.planer.ui.theme.LocalP
 import kotlinx.coroutines.delay
@@ -66,8 +70,10 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 
 @Composable
-fun TodayScreen(app: AppState, nav: Nav) {
+fun TodayScreen(app: AppState, nav: Nav, festive: Boolean = false) {
     val c = LocalP.current
+    val panel = if (festive) c.card.copy(alpha = if (c.dark) 0.86f else 0.79f) else c.card
+    val lightFestive = festive && !c.dark
     val d = app.data
     val today = LocalDate.now()
     val sel = nav.todaySel
@@ -98,7 +104,8 @@ fun TodayScreen(app: AppState, nav: Nav) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        Page(SolidColor(c.bg), bottom = 180.dp) {
+        if (festive) WinterBackdrop(R.drawable.winter_lights, Modifier.matchParentSize())
+        Page(SolidColor(if (festive) Color.Transparent else c.bg), bottom = 180.dp) {
             // Заголовок
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
@@ -109,11 +116,11 @@ fun TodayScreen(app: AppState, nav: Nav) {
                         today.minusDays(1) -> "Вчера"
                         else -> Fmt.dayShort(sel).replaceFirstChar { it.uppercase() }
                     }
-                    T(title, 34, FontWeight.ExtraBold, letterSpacing = -0.5f)
+                    T(title, if (festive) 36 else 34, FontWeight.ExtraBold, letterSpacing = -0.5f)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(
-                        Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(c.card)
+                        Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(panel)
                             .clickable(onClickLabel = "Награды", role = Role.Button) { nav.push(Screen.Rewards) }
                             .padding(start = 6.dp, end = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -142,7 +149,7 @@ fun TodayScreen(app: AppState, nav: Nav) {
                     val on = day == sel
                     val closed = day.isBefore(today) && d.dayClosed(day)
                     var m = Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
-                    m = if (on) m.background(c.accent) else m.background(c.card)
+                    m = if (on) m.background(c.accent) else m.background(panel)
                     Column(
                         m.clickable(role = Role.Button) { nav.todaySel = day }.padding(vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -162,11 +169,12 @@ fun TodayScreen(app: AppState, nav: Nav) {
 
             // Облачко и прогресс
             Row(
-                Modifier.fillMaxWidth().card(c.card).padding(start = 14.dp, end = 18.dp, top = 16.dp, bottom = 16.dp),
+                Modifier.fillMaxWidth().card(panel).padding(start = 14.dp, end = 18.dp, top = 16.dp, bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Mascot(mouth)
+                if (festive) WinterCloud(withGift = true, width = 108.dp, artScale = 1.2f)
+                else Mascot(mouth)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     T(phrase, 15, FontWeight.ExtraBold)
                     if (due.isNotEmpty()) {
@@ -203,7 +211,10 @@ fun TodayScreen(app: AppState, nav: Nav) {
                             app.deleteTask(t.id)
                         }) {
                             Row(
-                                Modifier.fillMaxWidth().card(c.soft(t.hue), 24.dp)
+                                Modifier.fillMaxWidth().card(
+                                    if (lightFestive) Color(0xFFD2BFF0) else c.soft(t.hue),
+                                    24.dp
+                                )
                                     .clickable(onClickLabel = "Изменить", role = Role.Button) { nav.push(Screen.TaskEdit(t.id, sel)) }
                                     .padding(start = 14.dp, end = 8.dp, top = 14.dp, bottom = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -213,7 +224,10 @@ fun TodayScreen(app: AppState, nav: Nav) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     val kind = if (t.habit) "Привычка" else "Задача"
                                     val time = t.time?.let { " · $it" } ?: ""
-                                    T("$kind · ${cat.title}$time", 12, FontWeight.SemiBold, c.muted, maxLines = 1)
+                                    T(
+                                        "$kind · ${cat.title}$time", 12, FontWeight.SemiBold,
+                                        if (lightFestive) Color(0xFF514765) else c.muted, maxLines = 1
+                                    )
                                     T(
                                         t.title, 17, FontWeight.Bold, if (done) c.muted else c.ink,
                                         decoration = if (done) TextDecoration.LineThrough else null, maxLines = 2

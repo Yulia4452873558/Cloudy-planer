@@ -2,6 +2,7 @@ package com.example.planer.ui.screens
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +10,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.padding
@@ -34,7 +37,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.planer.Nav
+import com.example.planer.R
 import com.example.planer.data.Ads
 import com.example.planer.data.AppState
 import com.example.planer.data.Cats
@@ -53,6 +61,7 @@ import com.example.planer.ui.components.CircleButton
 import com.example.planer.ui.components.ErrorNote
 import com.example.planer.ui.components.Field
 import com.example.planer.ui.components.IconTile
+import com.example.planer.ui.components.NeonSnowflake
 import com.example.planer.ui.components.PIcon
 import com.example.planer.ui.components.Page
 import com.example.planer.ui.components.Pill
@@ -62,13 +71,15 @@ import com.example.planer.ui.components.SettingRow
 import com.example.planer.ui.components.Sheet
 import com.example.planer.ui.components.T
 import com.example.planer.ui.components.Toggle
+import com.example.planer.ui.components.WinterBackdrop
+import com.example.planer.ui.components.WinterCloud
 import com.example.planer.ui.components.card
 import com.example.planer.ui.theme.LocalP
 import java.time.LocalDate
 import java.time.LocalTime
 
 @Composable
-fun TaskEditScreen(app: AppState, nav: Nav, id: Long?, date: LocalDate) {
+fun TaskEditScreen(app: AppState, nav: Nav, id: Long?, date: LocalDate, festive: Boolean = false) {
     val c = LocalP.current
     val ctx = LocalContext.current
     val d = app.data
@@ -90,14 +101,25 @@ fun TaskEditScreen(app: AppState, nav: Nav, id: Long?, date: LocalDate) {
     var error by remember { mutableStateOf<String?>(null) }
     val today = LocalDate.now()
     val cat = d.cat(catId)
+    val winterLight = festive && !c.dark
+    val winterPanel = c.card.copy(alpha = if (c.dark) 0.88f else 0.8f)
+    val frostLine = Color.White.copy(alpha = if (c.dark) 0.24f else 0.7f)
+    val captionSize = if (festive) 16 else 13
+    val captionColor = if (festive) c.ink else c.muted
+    val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
     fun pickTime(initial: String?, default: LocalTime, onPick: (String) -> Unit) {
         val t = initial?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: default
         TimePickerDialog(ctx, { _, h, m -> onPick("%02d:%02d".format(h, m)) }, t.hour, t.minute, true).show()
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Page(c.pageBrush, bottom = 24.dp, gap = 16.dp, bottomBar = if (error != null) 140.dp else 88.dp) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val footerBottom = if (festive && !keyboardVisible) (maxHeight * 0.055f).coerceIn(24.dp, 54.dp) else 20.dp
+        Page(
+            c.pageBrush, bottom = 24.dp, gap = if (festive) 14.dp else 16.dp,
+            bottomBar = (if (error != null) 140.dp else 88.dp) + (footerBottom - 20.dp),
+            backdrop = if (festive) { { WinterBackdrop(R.drawable.winter_task_editor, Modifier.matchParentSize()) } } else null
+        ) {
             BackHeader(if (existing == null) "Новая задача" else "Задача", { nav.pop() }) {
                 if (existing != null) {
                     CircleButton("trash", if (confirmDelete) "Подтвердить удаление" else "Удалить задачу", {
@@ -110,28 +132,61 @@ fun TaskEditScreen(app: AppState, nav: Nav, id: Long?, date: LocalDate) {
             }
             if (confirmDelete) T("Нажми на корзину ещё раз, чтобы удалить", 13, FontWeight.SemiBold, c.danger, Modifier.padding(start = 4.dp))
 
-            Column(
-                Modifier.fillMaxWidth().card(c.soft(cat.hue), 26.dp).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                T("Название", 13, FontWeight.Bold, c.muted)
-                Field(title, {
-                    title = it
-                    error = null
-                }, "Например, полить цветы", bg = c.tile, size = 18)
+            Box(Modifier.fillMaxWidth()) {
+                val nameShape = RoundedCornerShape(28.dp)
+                val nameCard = if (festive) {
+                    Modifier.card(
+                        Brush.linearGradient(listOf(winterPanel, if (c.dark) c.lilac else Color(0xCDE5D9FA))),
+                        28.dp
+                    ).border(1.dp, frostLine, nameShape)
+                } else Modifier.card(c.soft(cat.hue), 26.dp)
+                Column(
+                    Modifier.fillMaxWidth().then(nameCard).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    T("Название", captionSize, FontWeight.Bold, captionColor)
+                    Field(title, {
+                        title = it
+                        error = null
+                    }, "Например, полить цветы",
+                        modifier = if (festive) Modifier.border(1.dp, frostLine, RoundedCornerShape(24.dp)) else Modifier,
+                        bg = if (festive) winterPanel else c.tile, size = 18,
+                        minHeight = if (festive) 54.dp else 52.dp,
+                        cornerRadius = if (festive) 24.dp else 18.dp,
+                        endPadding = if (festive) 58.dp else 16.dp,
+                        placeholderColor = if (winterLight) Color(0xFF7865AD) else c.faint
+                    )
+                }
+                if (festive) {
+                    Image(
+                        painterResource(R.drawable.winter_task_snow_cap), contentDescription = null,
+                        modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-13).dp).width(92.dp).height(49.dp)
+                    )
+                    Image(
+                        painterResource(R.drawable.winter_task_candy), contentDescription = null,
+                        modifier = Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 4.dp).width(94.dp).height(77.dp)
+                    )
+                }
             }
 
             // Тип и категория
+            val categoryShape = RoundedCornerShape(if (festive) 28.dp else 26.dp)
             Column(
-                Modifier.fillMaxWidth().card(c.card, 26.dp).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                Modifier.fillMaxWidth().card(if (festive) winterPanel else c.card, if (festive) 28.dp else 26.dp)
+                    .then(if (festive) Modifier.border(1.dp, frostLine, categoryShape) else Modifier)
+                    .padding(horizontal = if (festive) 13.dp else 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(if (festive) 8.dp else 12.dp)
             ) {
-                T("Тип", 13, FontWeight.Bold, c.muted)
+                T("Тип", captionSize, FontWeight.Bold, captionColor)
                 Segmented(listOf("Задача", "Привычка"), if (habit) 1 else 0, {
                     habit = it == 1
                     error = null
                 })
-                T("Категория", 13, FontWeight.Bold, c.muted)
+                if (festive) Box(Modifier.fillMaxWidth().height(1.dp).background(frostLine))
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                    T("Категория", captionSize, FontWeight.Bold, captionColor)
+                    if (festive) NeonSnowflake(Modifier.align(Alignment.CenterEnd).size(28.dp))
+                }
                 d.allCats.chunked(3).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { ct ->
@@ -141,12 +196,15 @@ fun TaskEditScreen(app: AppState, nav: Nav, id: Long?, date: LocalDate) {
                                     .background(c.soft(ct.hue))
                                     .border(2.dp, if (on) c.accentDeep else Color.Transparent, RoundedCornerShape(16.dp))
                                     .clickable(role = Role.RadioButton) { catId = ct.id }
-                                    .padding(horizontal = 8.dp),
+                                    .padding(horizontal = if (festive) 5.dp else 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(if (festive) 4.dp else 6.dp)
                             ) {
-                                PIcon(ct.icon, c.ink, 18.dp)
-                                T(ct.title, 13, FontWeight.Bold, maxLines = 1)
+                                PIcon(ct.icon, c.ink, if (festive) 16.dp else 18.dp)
+                                T(
+                                    ct.title, if (festive) 12 else 13, FontWeight.Bold,
+                                    maxLines = if (festive) 2 else 1, lineHeight = if (festive) 14 else null
+                                )
                             }
                         }
                         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -196,16 +254,24 @@ fun TaskEditScreen(app: AppState, nav: Nav, id: Long?, date: LocalDate) {
                     }
                 }
                 SettingRow("Время", divider = false) {
+                    val selectedTime = time
+                    val action = if (selectedTime == null) "Добавить время" else "Изменить время"
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (time != null) {
+                        if (selectedTime != null) {
                             CircleButton("close", "Убрать время", { time = null }, bg = c.chip, size = 36.dp, iconSize = 14.dp)
                         }
-                        Box(
-                            Modifier.height(40.dp).clip(RoundedCornerShape(14.dp)).background(c.chip)
-                                .clickable(role = Role.Button) { pickTime(time, LocalTime.of(9, 0)) { time = it } }
-                                .padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.Center
-                        ) { T(time ?: "Без времени", 15, FontWeight.Bold) }
+                        Row(
+                            Modifier.height(44.dp).clip(RoundedCornerShape(14.dp)).background(c.chip)
+                                .clickable(onClickLabel = action, role = Role.Button) {
+                                    pickTime(selectedTime, LocalTime.of(9, 0)) { time = it }
+                                }
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            PIcon(if (selectedTime == null) "plus" else "pen", c.accentDeep, 16.dp)
+                            T(selectedTime ?: action, 14, FontWeight.Bold, c.accentDeep)
+                        }
                     }
                 }
                 if (time != null) {
@@ -273,55 +339,68 @@ fun TaskEditScreen(app: AppState, nav: Nav, id: Long?, date: LocalDate) {
         Column(
             Modifier.align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
-                .padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = footerBottom),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             ErrorNote(error)
-            PrimaryButton(
-                "Сохранить",
-                {
-                    val t = title.trim()
-                    error = when {
-                        t.isEmpty() -> "Напиши название задачи"
-                        habit && days.isEmpty() -> "Выбери хотя бы один день недели"
-                    remind && time == null && remindAt == null -> "Выбери время напоминания"
-                        else -> null
-                    }
-                    if (error == null) {
-                        val base = existing ?: Task(0L, t, cat.id, habit, cat.icon, cat.hue)
-                        val keepLook = existing != null && existing.cat == cat.id
-                        app.saveTask(
-                            base.copy(
-                                title = t,
-                                cat = cat.id,
-                                habit = habit,
-                                icon = if (keepLook) base.icon else cat.icon,
-                                hue = if (keepLook) base.hue else cat.hue,
-                                date = if (habit) null else day,
-                                days = if (habit) days else emptySet(),
-                                time = time,
-                                duration = if (time == null) 0 else duration,
-                                remind = remind && (remindAt != null || time != null),
-                                remindBefore = remindBefore,
-                                remindAt = remindAt,
-                                note = note.trim()
+            Box(Modifier.fillMaxWidth()) {
+                PrimaryButton(
+                    "Сохранить",
+                    {
+                        val t = title.trim()
+                        error = when {
+                            t.isEmpty() -> "Напиши название задачи"
+                            habit && days.isEmpty() -> "Выбери хотя бы один день недели"
+                        remind && time == null && remindAt == null -> "Выбери время напоминания"
+                            else -> null
+                        }
+                        if (error == null) {
+                            val base = existing ?: Task(0L, t, cat.id, habit, cat.icon, cat.hue)
+                            val keepLook = existing != null && existing.cat == cat.id
+                            app.saveTask(
+                                base.copy(
+                                    title = t,
+                                    cat = cat.id,
+                                    habit = habit,
+                                    icon = if (keepLook) base.icon else cat.icon,
+                                    hue = if (keepLook) base.hue else cat.hue,
+                                    date = if (habit) null else day,
+                                    days = if (habit) days else emptySet(),
+                                    time = time,
+                                    duration = if (time == null) 0 else duration,
+                                    remind = remind && (remindAt != null || time != null),
+                                    remindBefore = remindBefore,
+                                    remindAt = remindAt,
+                                    note = note.trim()
+                                )
                             )
-                        )
-                        // Показываем на «Сегодня» день, где эта задача видна.
-                        nav.todaySel = when {
-                            !habit -> day
-                            nav.todaySel.dayOfWeek.value in days -> nav.todaySel
-                            else -> generateSequence(LocalDate.now()) { it.plusDays(1) }.first { it.dayOfWeek.value in days }
-                        }
-                        nav.pop()
-                        // Межстраничная реклама: после создания каждой третьей задачи.
-                        val count = app.data.tasks.size
-                        if (existing == null && count > 0 && count % 3 == 0) {
-                            ctx.findActivity()?.let { Ads.showInterstitial(it) }
+                            // Показываем на «Сегодня» день, где эта задача видна.
+                            nav.todaySel = when {
+                                !habit -> day
+                                nav.todaySel.dayOfWeek.value in days -> nav.todaySel
+                                else -> generateSequence(LocalDate.now()) { it.plusDays(1) }.first { it.dayOfWeek.value in days }
+                            }
+                            nav.pop()
+                            // Межстраничная реклама: после создания каждой третьей задачи.
+                            val count = app.data.tasks.size
+                            if (existing == null && count > 0 && count % 3 == 0) {
+                                ctx.findActivity()?.let { Ads.showInterstitial(it) }
+                            }
                         }
                     }
+                )
+                if (festive && !keyboardVisible) {
+                    Image(
+                        painterResource(R.drawable.winter_task_snow_cap), contentDescription = null,
+                        modifier = Modifier.align(Alignment.TopStart)
+                            .offset(x = 1.dp, y = (-15).dp).width(83.dp).height(42.dp).graphicsLayer { scaleX = -1f }
+                    )
+                    WinterCloud(
+                        withGift = true, width = 102.dp, artScale = 1.20f,
+                        modifier = Modifier.align(Alignment.TopEnd).offset(x = (-1).dp, y = (-49).dp)
+                    )
                 }
-            )
+            }
         }
 
         if (showNewCat) {
