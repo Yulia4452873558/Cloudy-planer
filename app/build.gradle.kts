@@ -13,8 +13,8 @@ android {
         applicationId = "ru.yulia.cloudy"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
 
         buildConfigField("String", "ADS_INTERSTITIAL_ID", "\"R-M-20239167-3\"")
 
